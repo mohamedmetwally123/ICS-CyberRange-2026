@@ -144,6 +144,14 @@ services:
       - SHUFFLE_FILE_LOCATION=/shuffle-files
       - DB_LOCATION=/shuffle-database
       - SHUFFLE_OPENSEARCH_URL=https://shuffle-database:9200
+      # shuffle-database's self-signed cert is only valid for
+      # node-0.example.com/localhost (OpenSearch's demo-cert
+      # defaults), not the Docker DNS name used here — skip
+      # verification for this internal, isolated-network connection
+      # rather than fighting OpenSearch's demo cert SANs.
+      - SHUFFLE_OPENSEARCH_SKIPSSL_VERIFY=true
+      - SHUFFLE_OPENSEARCH_USERNAME=admin
+      - SHUFFLE_OPENSEARCH_PASSWORD=${SHUFFLE_OPENSEARCH_ADMIN_PASSWORD}
       - BASE_URL=http://shuffle-backend:5001
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

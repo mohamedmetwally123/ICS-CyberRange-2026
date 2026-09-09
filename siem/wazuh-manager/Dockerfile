@@ -21,20 +21,25 @@
 ARG WAZUH_MANAGER_VERSION=4.9.2
 FROM wazuh/wazuh-manager:${WAZUH_MANAGER_VERSION}
 
+# The base image's own first-boot restore logic
+# (mount_permanent_data() in /etc/cont-init.d/0-wazuh-init) treats
+# /var/ossec/etc as ONE restore unit and only restores it from its
+# internal backup (/var/ossec/data_tmp/permanent/var/ossec/etc) if
+# the live path is completely empty — but the image already ships
+# other files there (rules/, decoders/, internal_options.conf), so
+# that check always finds it non-empty and skips the restore
+# entirely. Net effect: a fresh container boots with NO ossec.conf
+# (manager fails to start) AND missing etc/shared/ar.conf, etc/lists/
+# etc. (confirmed on 4.9.2). Restoring the whole tree ourselves here,
+# from the same backup path in the same image being built, sidesteps
+# that bug without pinning a copy of Wazuh's defaults in this repo
+# that could go stale across version bumps.
+RUN cp -a /var/ossec/data_tmp/permanent/var/ossec/etc/. /var/ossec/etc/
+
+# Our own ossec.conf on top of the restored tree — see this file's
+# header for exactly what differs from Wazuh's shipped default.
+COPY config/ossec.conf /var/ossec/etc/ossec.conf
 COPY config/local_rules.xml /var/ossec/etc/rules/local_rules.xml
 COPY config/local_decoder.xml /var/ossec/etc/decoders/local_decoder.xml
-
-# Make sure alerts AND archives (all events, not just alerts) are
-# emitted as JSON so Filebeat has a structured document to ship. These
-# sed substitutions target the default ossec.conf shipped in the base
-# image; if a future base image reformats that file, this becomes a
-# no-op rather than a build failure — CONFIRM after first boot that
-# /var/ossec/etc/ossec.conf actually has jsonout_output=yes and
-# logall_json=yes, and that alerts.json / archives.json appear under
-# /var/ossec/logs (flagged in ARCHITECTURE.md "Design Decisions" #1).
-RUN sed -i \
-    -e 's/<jsonout_output>no<\/jsonout_output>/<jsonout_output>yes<\/jsonout_output>/' \
-    -e 's/<logall_json>no<\/logall_json>/<logall_json>yes<\/logall_json>/' \
-    /var/ossec/etc/ossec.conf || true
 
 EXPOSE 1514/tcp 1515/tcp 55000/tcp 514/udp

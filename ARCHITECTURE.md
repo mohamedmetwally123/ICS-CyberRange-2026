@@ -135,6 +135,18 @@ Design Decision #1), `shuffle-backend` (API + workflow engine),
 `shuffle-frontend` (web UI). **Orborus (the workflow execution worker)
 is intentionally not included** — see Design Decision #8.
 
+`shuffle-backend`'s connection to `shuffle-database` needs two things
+that are easy to omit and fail in confusing ways if you do:
+`SHUFFLE_OPENSEARCH_SKIPSSL_VERIFY=true` (OpenSearch's self-signed
+demo cert is only valid for `node-0.example.com`/`localhost`, not the
+Docker DNS name `shuffle-database` — full TLS verification fails with
+an x509 hostname mismatch), and `SHUFFLE_OPENSEARCH_USERNAME` /
+`SHUFFLE_OPENSEARCH_PASSWORD` (`shuffle-database` has security
+enabled with `$SHUFFLE_OPENSEARCH_ADMIN_PASSWORD`; without credentials
+the backend gets a plain-text 401 body it can't JSON-parse, logged as
+a cryptic `invalid character 'U' looking for beginning of value`).
+Both are set in `docker-compose.yml`'s `shuffle-backend` block.
+
 **Replacement interface:** whatever you swap in needs to (a) accept
 webhook triggers so Wazuh/the controller can kick off a playbook, and
 (b) provide a UI or API for the team to author playbooks. Nothing else
@@ -445,6 +457,42 @@ TLS disabled between range services, obvious placeholder passwords in
 the checked-in `.env`) — do not point this range at anything but an
 isolated Docker network, and rotate the passwords before any
 less-isolated use.
+
+**`WAZUH_API_USER` / `WAZUH_API_PASSWORD` in `.env` are placeholders
+this build never actually applies.** `wazuh/wazuh-manager` (manager
+only, no indexer/certs-generator) has no env-var-driven API user
+bootstrap — that only exists in Wazuh's full multi-container stack.
+The manager's real, baked-in default API credentials are **`wazuh` /
+`wazuh`**, and this image ships no `wazuh-passwords-tool` to rotate
+them (that binary lives in the fuller stack, not this trimmed image).
+Treat this as a real weak-default-credential issue, not just an
+isolated-lab inconvenience — if you need this locked down, look at
+scripting a password change directly against the API
+(`PUT /security/users/<id>`) after first boot rather than relying on
+an env var this image doesn't read.
+
+**Also confirmed: `wazuh/wazuh-manager:4.9.2` publishes `amd64` only**
+(no `arm64` manifest), so on Apple Silicon Docker Desktop runs it
+under QEMU emulation. That emulation appears to break the image's own
+first-boot config restore: `mount_permanent_data()` in
+`/etc/cont-init.d/0-wazuh-init` treats `/var/ossec/etc` as one unit
+and only restores it from the image's internal backup
+(`/var/ossec/data_tmp/permanent/...`) if the live path is completely
+empty — but the image already ships other files there (rules/,
+decoders/, internal_options.conf), so the check always finds it
+non-empty and skips the restore. Net effect: a fresh container boots
+with no `ossec.conf` at all and the manager process never starts,
+even though the container itself reports "Up." `siem/wazuh-manager/
+Dockerfile` now restores that tree explicitly at build time (`RUN cp
+-a /var/ossec/data_tmp/permanent/var/ossec/etc/. /var/ossec/etc/`)
+before laying `config/ossec.conf` on top, sidestepping the bug rather
+than depending on it being fixed upstream. **Separately**,
+`config/local_rules.xml` had an empty `<group>` block, which Wazuh
+also rejects outright (`Error loading the rules`) — this had gone
+unnoticed because the manager never got far enough to load it before
+the `ossec.conf` bug was fixed. It now has a genuinely inert
+placeholder `<rule>` so the file is valid while still carrying no real
+detection content (see that file's own header).
 
 ### 5.11 No static container IPs are pinned
 
