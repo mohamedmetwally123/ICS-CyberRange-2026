@@ -1,0 +1,10 @@
+cluster.name: ics-range-telemetry
+network.host: 0.0.0.0
+
+# Single node, local lab use only. Do not carry these relaxed settings
+# into any deployment reachable from outside the isolated range host.
+discovery.type: single-node
+xpack.security.enabled: true
+xpack.security.enrollment.enabled: false
+xpack.security.http.ssl.enabled: false
+xpack.security.transport.ssl.enabled: false

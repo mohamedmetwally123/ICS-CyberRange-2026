@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ICS Cyber Range — Admin</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, sans-serif; max-width: 640px; margin: 3rem auto; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  ul { line-height: 2.2; padding-left: 1.2rem; }
+  a { color: #0b5fff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tag { color: #666; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+  <h1>ICS Cyber Range — Range Console</h1>
+  <ul>
+    <li><a href="http://localhost:${KIBANA_PORT}" target="_blank">Kibana</a> <span class="tag">telemetry / alerts (elastic / see .env)</span></li>
+    <li><a href="http://localhost:${SHUFFLE_FRONTEND_PORT}" target="_blank">Shuffle</a> <span class="tag">SOAR playbooks</span></li>
+    <li><a href="http://localhost:${HMI_PORT}" target="_blank">HMI (FUXA)</a> <span class="tag">tank-level process screen</span></li>
+    <li><a href="http://localhost:${PLC_WEBUI_PORT}" target="_blank">PLC web UI (OpenPLC)</a> <span class="tag">program upload / slave device config</span></li>
+    <li><a href="http://localhost:${CONTROLLER_PORT}/status" target="_blank">Experiment Controller status</a> <span class="tag">JSON health snapshot</span></li>
+    <li><span class="tag">Wazuh API: https://localhost:${WAZUH_API_PORT} (no web UI in this build — alerts surface in Kibana)</span></li>
+  </ul>
+</body>
+</html>

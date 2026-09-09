@@ -1,0 +1,8 @@
+<!--
+  Starter local decoders file for the ICS range.
+
+  Empty by design for this first pass — add decoders here for any
+  custom syslog formats emitted by ICS-net hosts (e.g. a custom
+  Modbus-event log format from the process simulator or PLC) once
+  those event formats are finalized.
+-->

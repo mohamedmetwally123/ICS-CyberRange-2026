@@ -1,0 +1,54 @@
+filebeat.inputs:
+  - type: log
+    id: rsyslog
+    enabled: true
+    paths:
+      - /data/logs/rsyslog/**/*.log
+    fields:
+      source_service: rsyslog
+    fields_under_root: true
+
+  - type: log
+    id: wazuh-alerts
+    enabled: true
+    paths:
+      - /data/logs/wazuh/alerts/alerts.json
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      source_service: wazuh
+    fields_under_root: true
+
+  - type: log
+    id: wazuh-archives
+    enabled: true
+    paths:
+      - /data/logs/wazuh/archives/archives.json
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      source_service: wazuh
+    fields_under_root: true
+
+  - type: log
+    id: zeek
+    enabled: true
+    paths:
+      - /data/pcap/*.log
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      source_service: zeek
+    fields_under_root: true
+
+output.elasticsearch:
+  hosts: ["${ELASTICSEARCH_URL}"]
+  username: "${ELASTIC_USER}"
+  password: "${ELASTIC_PASSWORD}"
+  index: "ics-range-%{[fields.source_service]}-%{+yyyy.MM.dd}"
+
+setup.template.name: "ics-range"
+setup.template.pattern: "ics-range-*"
+setup.ilm.enabled: false
+
+logging.level: info

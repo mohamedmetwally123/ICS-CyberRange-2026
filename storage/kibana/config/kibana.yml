@@ -1,0 +1,7 @@
+server.host: "0.0.0.0"
+server.name: "ics-range-kibana"
+
+# elasticsearch.hosts / elasticsearch.username / elasticsearch.password
+# are supplied via environment variables in docker-compose.yml
+# (ELASTICSEARCH_HOSTS, ELASTICSEARCH_USERNAME, ELASTICSEARCH_PASSWORD)
+# so no host or credential is hard-coded here.

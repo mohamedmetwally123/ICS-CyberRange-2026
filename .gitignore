@@ -1,0 +1,10 @@
+# Persistent range data (bind-mounted at runtime; not source)
+data/**
+!data/**/.gitkeep
+
+# OS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/

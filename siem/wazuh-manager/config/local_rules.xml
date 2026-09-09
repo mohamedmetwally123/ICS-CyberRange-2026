@@ -1,0 +1,12 @@
+<!--
+  Starter local rules file for the ICS range.
+
+  Empty by design for this first pass — detection content for ICS
+  attack scenarios (Modbus scanning, unauthorized coil writes, PLC
+  stop/start commands, etc.) will be added once attack scenarios are
+  built in phase 2. Add <rule> blocks here; Wazuh loads this file
+  automatically on top of its default ruleset.
+-->
+<group name="local,ics_range,">
+
+</group>
