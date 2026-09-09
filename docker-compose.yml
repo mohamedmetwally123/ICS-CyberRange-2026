@@ -178,7 +178,7 @@ services:
       - KIBANA_PORT=${KIBANA_PORT}
       - SHUFFLE_FRONTEND_PORT=${SHUFFLE_FRONTEND_PORT}
       - HMI_PORT=${HMI_PORT}
-      - PLC_WEBUI_PORT=${PLC_WEBUI_PORT}
+      - PLC_API_PORT=${PLC_API_PORT}
       - CONTROLLER_PORT=${CONTROLLER_PORT}
       - WAZUH_API_PORT=${WAZUH_API_PORT}
     ports:
@@ -228,13 +228,16 @@ services:
     build:
       context: ./ics/plc
       args:
-        OPENPLC_GIT_REF: ${OPENPLC_GIT_REF}
+        OPENPLC_RUNTIME_VERSION: ${OPENPLC_RUNTIME_VERSION}
     container_name: plc
     restart: unless-stopped
+    cap_add:
+      - SYS_NICE      # real-time (SCHED_FIFO) scheduling for the PLC scan cycle
+      - SYS_RESOURCE
     volumes:
-      - openplc_data:/docker_persistent
+      - openplc_data:/var/run/runtime
     ports:
-      - "${PLC_WEBUI_PORT}:8080"
+      - "${PLC_API_PORT}:8443"   # OpenPLC Editor / REST API — no web UI, see ics/plc/README.md
     networks:
       - ics_net
     depends_on:

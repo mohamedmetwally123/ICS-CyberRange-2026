@@ -80,7 +80,7 @@ address), see Design Decision #11.
 | `admin-ui` | `admin-ui` | mgmt_net | 80/tcp (HTTP) | — (static links only) |
 | `controller` | `controller` | mgmt_net | 9000/tcp (HTTP) | elasticsearch:9200, wazuh-manager:55000, shuffle-backend:5001 |
 | `engineer-workstation` | `ics/engineer-workstation` | ics_net | — (idle client) | plc:502, hmi:1881 (manually, via exec) |
-| `plc` | `ics/plc` | ics_net | 502/tcp (Modbus server), 8080/tcp (web UI) | process-simulator:502 (as Modbus client, once configured) |
+| `plc` | `ics/plc` | ics_net | 502/tcp (Modbus server), 8443/tcp (REST API — no web UI, see `ics/plc/README.md`) | process-simulator:502 (as Modbus client, once configured) |
 | `hmi` | `ics/hmi/fuxa` | ics_net | 1881/tcp (HTTP) | plc:502 (as Modbus client) |
 | `scadabr` *(alt HMI, not started by default)* | `ics/hmi/scadabr` | ics_net | 8080/tcp (HTTP) | plc:502 (as Modbus client) |
 | `process-simulator` | `ics/process-simulator` | ics_net | 502/tcp (Modbus server) | — |
@@ -143,9 +143,11 @@ in the range depends on Shuffle's internals.
 ### 3.4 Admin UI (`admin-ui`)
 
 A single static page (nginx + `envsubst` templating from `.env` values)
-linking out to Kibana, Shuffle, the HMI, the PLC web UI, and the
-controller's status endpoint. Not a proxy, not an auth layer — just a
-bookmark page so a new team member has one URL to start from.
+linking out to Kibana, Shuffle, the HMI, and the controller's status
+endpoint (the PLC and Wazuh API are listed as text notes, not links —
+neither has a browsable web UI in this build). Not a proxy, not an
+auth layer — just a bookmark page so a new team member has one URL to
+start from.
 
 ### 3.5 Experiment controller (`controller`)
 
@@ -170,25 +172,35 @@ command line. It runs no server process and nothing depends on it —
 freely replaceable with any tooling image, or extended later with a
 GUI (VNC/noVNC) if the team wants a truer "workstation" feel.
 
-### 3.7 PLC — OpenPLC Runtime v3 (`ics/plc`)
+### 3.7 PLC — OpenPLC Runtime v4 (`ics/plc`)
 
 A real IEC 61131-3 PLC runtime (compiles and executes actual
 Structured Text logic), not a canned register simulator — see
 `ics/plc/README.md` for the full picture, including the **manual
 post-boot steps required** (program upload/compile, enabling the
 Modbus server, and configuring `process-simulator` as a polled remote
-slave device). A starter control program
-(`ics/plc/programs/tank_control.st`) is included and baked into the
-image, but is not auto-loaded — OpenPLC has no compose/env-driven way
-to do that.
+slave device). Unlike v3, none of this happens through a browser: v4
+has **no web UI**, only an HTTPS/JWT REST API on 8443 that the
+separate **OpenPLC Editor desktop app** talks to — every team member
+programming the PLC needs that app installed locally. A starter
+control program (`ics/plc/programs/tank_control.st`) is kept in this
+repo as reference logic, but is v3-era and not confirmed to import
+cleanly into v4's project format — it needs to be recreated in the
+Editor, not just uploaded.
+
+This is a change from v3 (used originally because it was better
+documented, with more existing ICS-range write-ups to draw from); v3's
+upstream repo (`thiagoralves/OpenPLC_v3`) was archived in April 2026
+and is no longer maintained, so the range moved to Autonomy-Logic's
+maintained v4 runtime, which also ships an official prebuilt image
+(faster, more reliable builds than v3's from-source compile).
 
 **Replacement interface:** expose a Modbus TCP **server** on 502 for
 the HMI to poll, and (optionally, to keep the process-simulator
 integration working) act as a Modbus TCP **client** against
 `process-simulator:502` reading holding register 0 and writing coils
-0-1 per the register map in `ics/process-simulator/README.md`. Serve
-*some* web UI on 8080 if you want the admin-ui link to keep working
-(not a hard requirement — nothing else depends on it).
+0-1 per the register map in `ics/process-simulator/README.md`. A web
+UI is not required — nothing else in the range depends on one.
 
 ### 3.8 HMI — FUXA (default) / ScadaBR (alternate) (`ics/hmi/`)
 
@@ -367,20 +379,22 @@ real cross-platform limitation, not just a config knob.
 
 ### 5.5 OpenPLC's ladder/ST program isn't auto-loaded
 
-See `ics/plc/README.md` §"Manual setup required." OpenPLC compiles
-and activates a program through its web UI (or its internal SQLite
-DB), and there's no supported compose/env-driven way to do this at
-container start without depending on OpenPLC internals that could
-break across versions. A starter program is bundled in the image and
-in this repo; **uploading and compiling it is a one-time manual step**
-per environment.
+See `ics/plc/README.md` §"Manual setup required." In v3 this was
+because OpenPLC compiles and activates a program through its web UI
+(or its internal SQLite DB) with no compose/env-driven way to do it at
+container start. v4 removed the web UI entirely — programming now
+happens through the separate **OpenPLC Editor desktop app**, an even
+more manual, GUI-dependent step than v3's browser-based upload was.
+Whether this can be scripted headlessly against v4's REST API instead
+of the Editor GUI is an open item — see `ics/plc/README.md`'s "Open
+item, unconfirmed" note.
 
 ### 5.6 The PLC ↔ process-simulator link is also manual
 
-Same root cause: OpenPLC's "Slave Devices" (remote Modbus polling)
-configuration lives in its web UI / SQLite DB, not a config file this
-build can template. Until that one-time setup is done (`ics/plc/
-README.md` step 5), the PLC's control logic runs against a local,
+Same root cause: the Modbus remote-device (polling `process-simulator`)
+configuration lives in the OpenPLC Editor's project, not a config file
+this build can template. Until that one-time setup is done (`ics/plc/
+README.md` step 4), the PLC's control logic runs against a local,
 always-zero register rather than the simulator's real tank level.
 
 ### 5.7 No Wazuh agents are pre-enrolled on any host

@@ -1,69 +1,100 @@
-# PLC service (OpenPLC Runtime v3)
+# PLC service (OpenPLC Runtime v4)
 
 ## What this is
 
-[OpenPLC](https://github.com/thiagoralves/OpenPLC_v3) is a real,
-IEC 61131-3 PLC runtime — it compiles and executes an actual control
-program (Structured Text / ladder), not a canned Modbus register
-simulator. That's the point: attacks against this service are attacks
-against real PLC behavior (program upload, Modbus server, remote I/O
-polling), the same as they would be against a Siemens/Allen-Bradley/
-Schneider unit.
+[OpenPLC](https://github.com/Autonomy-Logic/openplc-runtime) is a
+real, IEC 61131-3 PLC runtime — it compiles and executes an actual
+control program (Structured Text / ladder), not a canned Modbus
+register simulator. That's the point: attacks against this service are
+attacks against real PLC behavior (program upload, Modbus server,
+remote I/O polling), the same as they would be against a
+Siemens/Allen-Bradley/Schneider unit.
 
-This container is built directly from OpenPLC's upstream source (there
-is no official pre-built Docker Hub image), pinned via `OPENPLC_GIT_REF`
-in the top-level `.env` (default `master`). **Pin this to a specific
-commit SHA once you've confirmed a build works**, since `master` is a
-moving target and could change under you.
+This container was previously built from `thiagoralves/OpenPLC_v3`
+(compiled from source at build time). That repo was **archived by
+upstream in April 2026** and is no longer maintained; the project has
+moved to a new v4 runtime maintained by Autonomy-Logic. This service
+now pulls Autonomy-Logic's **official prebuilt image**
+(`ghcr.io/autonomy-logic/openplc-runtime`), pinned via
+`OPENPLC_RUNTIME_VERSION` in the top-level `.env` (default `latest`).
+Since it's a prebuilt image rather than a from-source compile, the
+build is fast and no longer depends on Debian's apt mirrors or a
+GitHub clone succeeding — pin `OPENPLC_RUNTIME_VERSION` to a specific
+tag once you've confirmed a version works, for the same reason `.env`
+pins every other image version.
 
-Note: as of this writing, upstream OpenPLC has begun pointing users at
-a v4 runtime as the successor to v3. v3 was used here because it's
-better documented and has a larger base of existing ICS-range
-tutorials/write-ups to draw attack scenarios from — re-evaluate this
-choice if v4 matures before your later phases.
+## This is architecturally different from v3 — read this before you look for a web UI
+
+v3 had a browser-based web UI on port 8080 for everything: login,
+program upload/compile, hardware config, Modbus slave-device setup.
+**v4 has no web UI at all.** Instead:
+
+- The runtime exposes an HTTPS REST API on **8443** (`PLC_API_PORT` in
+  `.env`), authenticated with JWT. **Do not open
+  `https://localhost:${PLC_API_PORT}` in a browser** — there's nothing
+  there for a human to look at.
+- All programming, compiling, and deploying happens through the
+  **OpenPLC Editor** — a separate **desktop application**
+  ([Autonomy-Logic/openplc-editor](https://github.com/Autonomy-Logic/openplc-editor)),
+  which you install on your own machine (not inside a container), point
+  at `https://localhost:${PLC_API_PORT}`, and use to write/compile the
+  IEC 61131-3 program and push it to the running container.
+- **Every team member who needs to touch the PLC's program needs the
+  Editor app installed locally.** This is a real workflow change from
+  v3, where anyone with a browser could do it — flag this to the team.
 
 ## Manual setup required after first boot (cannot be automated in compose)
 
-OpenPLC's program-loading and remote-I/O behavior is inherently a
-runtime, web-UI-driven action — there is no config file or API call in
-this v1 build that does it for you. After `docker compose up -d plc`:
+Same underlying constraint as v3 — OpenPLC's program-loading is
+inherently a runtime, Editor-driven action, and there's no compose/env
+mechanism that does it for you — but the mechanism is now the desktop
+Editor instead of a browser:
 
-1. Open the PLC web UI at `http://localhost:${PLC_WEBUI_PORT}` (default
-   `8081`). First login is `openplc` / `openplc` — **change this
-   immediately** in Settings (there's no env var for it; OpenPLC stores
-   it in its SQLite DB on the `openplc_data` volume).
-2. Go to **Programs → Add new program**, upload
-   `/webserver/st_files_default/tank_control.st` (baked into the image;
-   also present in this repo at `ics/plc/programs/tank_control.st`),
-   and compile it. Compile errors here usually mean the upstream
-   `install.sh docker` build didn't produce a working `matiec`
-   toolchain — check the build logs.
-3. Go to **Hardware** and set it to compile against **"Generic Linux"**
-   or the ESP32/user-defined layout that exposes `%IW0`, `%QX0.0`, and
-   `%QX0.1` matching the program above.
-4. Go to **Settings → Enable Modbus Server** so the PLC exposes its
-   memory over Modbus TCP on 502 for the HMI to poll.
-5. Go to **Slave Devices → Add new device**, point it at
-   `process-simulator` (its Docker DNS name) port `502`, and map:
-   - Discrete/holding register 0 of the simulator → `%IW0` (TankLevel)
-   - Coil 0 of the simulator → written from `%QX0.0` (PumpIn)
-   - Coil 1 of the simulator → written from `%QX0.1` (PumpOut)
+1. Install the OpenPLC Editor desktop app on your machine (see its
+   [releases page](https://github.com/Autonomy-Logic/openplc-editor/releases)).
+2. `docker compose up -d plc`, then in the Editor, connect to
+   `https://localhost:${PLC_API_PORT}` (default `8443`) and complete
+   whatever first-run auth the Editor prompts for.
+3. Recreate the starter control program from
+   `ics/plc/programs/tank_control.st` **as a new Editor v4 project** —
+   the raw `.st` file is kept in this repo as reference logic only; it
+   was written for v3's toolchain (`matiec`) and has not been verified
+   to import cleanly into v4's project format / STruCpp toolchain. The
+   logic itself (hysteresis on `%IW0`, driving `%QX0.0`/`%QX0.1`) is
+   still what you want — see the file's comments for the I/O mapping.
+4. In the Editor's Modbus/communication configuration, set up:
+   - The PLC as a Modbus **slave/server** (so `hmi` can poll it).
+   - A Modbus **remote device** pointed at `process-simulator`'s
+     Docker DNS name, port `502`, mapped the same way as documented in
+     the `.st` file: holding register 0 → `%IW0` (TankLevel), coils
+     0/1 written from `%QX0.0`/`%QX0.1` (PumpIn/PumpOut).
+5. Compile and deploy from the Editor. This pushes the compiled
+   program to the container over the REST API.
 
-Until step 5 is done, the PLC's logic runs against whatever `%IW0`
-happens to hold locally (0) — it will not reflect the simulated tank.
-**This is flagged in ARCHITECTURE.md as an open item** — if your team
-wants this fully automated (e.g. by scripting OpenPLC's internal
-SQLite DB or its HTTP endpoints at container start), that's a
-reasonable phase-2 improvement but wasn't done here to avoid depending
-on OpenPLC internals that could change across versions.
+Until step 5 is done, there is no logic running in the PLC at all.
+
+**Open item, unconfirmed:** whether program upload/Modbus config can
+be scripted directly against the REST API (bypassing the Editor GUI)
+for reproducible, headless setup — the documented flow is
+Editor-driven only. If your team needs a fresh `docker compose up` to
+come up fully configured without a human running the Editor by hand,
+investigate the REST API endpoints the Editor calls
+(`/api/upload-file`, `/api/compilation-status`, etc.) before relying
+on this for anything automated (e.g. CI, a grading harness).
+
+**Also unconfirmed:** the default Modbus TCP port v4 listens/dials on
+— v3 defaulted to 502 and this was hardcoded in `docker-compose.yml`'s
+Modbus expectations elsewhere in the range (HMI, process-simulator);
+confirm v4 uses the same default (or set it explicitly in the Editor)
+before assuming HMI polling works out of the box.
 
 ## Ports
 
 | Port | Protocol | Purpose |
 |---|---|---|
-| 8080 (host: `PLC_WEBUI_PORT`) | HTTP | Web UI: program upload, hardware/slave-device config |
-| 502 | Modbus TCP | PLC acting as Modbus **server** for the HMI (and for attacker probing) |
+| 8443 (host: `PLC_API_PORT`) | HTTPS | REST API — OpenPLC Editor connects here for program upload/compile/deploy and start/stop. **No browser UI.** |
+| 502 | Modbus TCP | PLC acting as Modbus **server** for the HMI (and for attacker probing), once configured in the Editor |
 
 The PLC also acts as a Modbus TCP **client** against
-`process-simulator:502` once step 5 above is done — that's outbound,
-so it needs no published port.
+`process-simulator:502` once the Editor-side remote-device config
+above is done — that's outbound, so it needs no published port.
