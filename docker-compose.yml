@@ -291,7 +291,15 @@ services:
       - TICK_SECONDS=1
       - FLOW_RATE_PER_TICK=10
     networks:
-      - ics_net
+      ics_net:
+        # Pinned (not left to Docker's dynamic IPAM like every other
+        # service — see ARCHITECTURE.md §5.11) because OpenPLC v3's
+        # Slave Device polling uses libmodbus, which requires a literal
+        # IP and does not resolve Docker DNS names. Without a fixed
+        # address here, the IP entered in OpenPLC's "Add new device"
+        # page would silently go stale the next time this container is
+        # recreated.
+        ipv4_address: ${PROCESS_SIMULATOR_IP}
 
   attacker:
     build:
