@@ -13,6 +13,17 @@
 ARG KALI_IMAGE=kalilinux/kali-rolling:latest
 FROM ${KALI_IMAGE}
 
+# The base image's default source is just http.kali.org, a geo-based
+# redirector to a rotating pool of community mirrors — when the mirror
+# it lands you on is down (observed: kali.download returning 503),
+# apt-get update fails outright with no automatic fallback. Listing
+# several known-good mirrors here (deb822's URIs field accepts multiple
+# space-separated values, tried in order) makes the build resilient to
+# any single mirror being down, instead of a one-off retry.
+RUN sed -i \
+        -e 's|^URIs:.*|URIs: http://http.kali.org/kali/ http://mirrors.ocf.berkeley.edu/kali/ http://mirror.us.cdn-perfprod.com/kali/|' \
+        /etc/apt/sources.list.d/kali.sources
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         nmap \
