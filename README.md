@@ -213,14 +213,14 @@ To run the alternate HMI (ScadaBR) alongside or instead of FUXA, see
 - **A port is already in use.** Change the relevant `*_PORT` value in
   `.env` and re-run `docker compose up -d` — nothing else needs to
   change.
-- **`plc` build fails to pull the image.** It pulls Autonomy-Logic's
-  official OpenPLC Runtime v4 image (see `ics/plc/Dockerfile`) — pin
-  `OPENPLC_RUNTIME_VERSION` in `.env` to a known-good tag instead of
-  `latest` once you've confirmed one works.
+- **`plc` build is very slow or fails.** It compiles OpenPLC from
+  source on first build (see `ics/plc/Dockerfile`) — this is slow
+  under emulation on ARM Macs (see the Apple Silicon note above), and
+  will break outright if upstream's `master` branch has a breaking
+  change. Pin `OPENPLC_GIT_REF` in `.env` to a known-good commit once
+  you've confirmed one builds.
 - **HMI shows no live tank data.** You haven't finished the manual PLC
-  setup yet — and note it's now done through the **OpenPLC Editor
-  desktop app**, not a browser, since v4 has no web UI. See
-  `ics/plc/README.md`.
+  setup yet — see step 4 above / `ics/plc/README.md`.
 
 For anything architectural ("why does X talk to Y," "what would I need
 to change to swap Z"), see `ARCHITECTURE.md`.

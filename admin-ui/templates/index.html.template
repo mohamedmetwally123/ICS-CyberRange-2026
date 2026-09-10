@@ -18,9 +18,9 @@
     <li><a href="http://localhost:${KIBANA_PORT}" target="_blank">Kibana</a> <span class="tag">telemetry / alerts (elastic / see .env)</span></li>
     <li><a href="http://localhost:${SHUFFLE_FRONTEND_PORT}" target="_blank">Shuffle</a> <span class="tag">SOAR playbooks</span></li>
     <li><a href="http://localhost:${HMI_PORT}" target="_blank">HMI (FUXA)</a> <span class="tag">tank-level process screen</span></li>
+    <li><a href="http://localhost:${PLC_WEBUI_PORT}" target="_blank">PLC web UI (OpenPLC)</a> <span class="tag">program upload / slave device config</span></li>
     <li><a href="http://localhost:${CONTROLLER_PORT}/status" target="_blank">Experiment Controller status</a> <span class="tag">JSON health snapshot</span></li>
     <li><span class="tag">Wazuh API: https://localhost:${WAZUH_API_PORT} (no web UI in this build — alerts surface in Kibana)</span></li>
-    <li><span class="tag">PLC (OpenPLC Runtime v4): https://localhost:${PLC_API_PORT} — no web UI; program/deploy from the OpenPLC Editor desktop app, see ics/plc/README.md</span></li>
   </ul>
 </body>
 </html>
