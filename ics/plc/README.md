@@ -43,11 +43,24 @@ this v1 build that does it for you. After `docker compose up -d plc`:
    `%QX0.1` matching the program above.
 4. Go to **Settings → Enable Modbus Server** so the PLC exposes its
    memory over Modbus TCP on 502 for the HMI to poll.
-5. Go to **Slave Devices → Add new device**, point it at
-   `process-simulator` (its Docker DNS name) port `502`, and map:
-   - Discrete/holding register 0 of the simulator → `%IW0` (TankLevel)
-   - Coil 0 of the simulator → written from `%QX0.0` (PumpIn)
-   - Coil 1 of the simulator → written from `%QX0.1` (PumpOut)
+5. Go to **Slave Devices → Add new device**, set **Device Type** to
+   **"Generic Modbus TCP Device"** (not a serial/Arduino type — this is
+   a TCP slave), IP Address `process-simulator` (its Docker DNS name),
+   port `502`. Leave Discrete Inputs, Input Registers, and Holding
+   Registers - Write all at size `0` (unused), and set:
+   - Coils: start `0`, size `2` — the PLC will write these from
+     `%QX100.0` (PumpIn) / `%QX100.1` (PumpOut)
+   - Holding Registers - Read: start `0`, size `1` — the PLC will read
+     this into `%IW100` (TankLevel)
+
+   **Addresses start at 100, not 0**: OpenPLC v3 reserves
+   `%IW0-99`/`%QX0.0-99.x` for local hardware I/O and assigns remote
+   Slave Device points (this one) starting at 100 — the "Add new
+   device" page shows this live in its section headers
+   (`%QX100.0`, `%IW100`, etc.) before you even save. `tank_control.st`
+   is written to match this (`%IW100`/`%QX100.0`/`%QX100.1`) — if you
+   write your own program instead, use the addresses OpenPLC actually
+   shows you on that page, not `%IW0`/`%QX0.0`/`%QX0.1`.
 
 Until step 5 is done, the PLC's logic runs against whatever `%IW0`
 happens to hold locally (0) — it will not reflect the simulated tank.
