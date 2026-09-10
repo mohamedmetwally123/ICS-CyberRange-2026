@@ -45,9 +45,10 @@ this v1 build that does it for you. After `docker compose up -d plc`:
    memory over Modbus TCP on 502 for the HMI to poll.
 5. Go to **Slave Devices → Add new device**, set **Device Type** to
    **"Generic Modbus TCP Device"** (not a serial/Arduino type — this is
-   a TCP slave), IP Address `process-simulator` (its Docker DNS name),
-   port `502`. Leave Discrete Inputs, Input Registers, and Holding
-   Registers - Write all at size `0` (unused), and set:
+   a TCP slave), IP Address **`172.30.0.10`** (`process-simulator`'s
+   pinned IP — see below, **do not** use the `process-simulator`
+   hostname here), port `502`. Leave Discrete Inputs, Input Registers,
+   and Holding Registers - Write all at size `0` (unused), and set:
    - Coils: start `0`, size `2` — the PLC will write these from
      `%QX100.0` (PumpIn) / `%QX100.1` (PumpOut)
    - Holding Registers - Read: start `0`, size `1` — the PLC will read
@@ -61,6 +62,15 @@ this v1 build that does it for you. After `docker compose up -d plc`:
    is written to match this (`%IW100`/`%QX100.0`/`%QX100.1`) — if you
    write your own program instead, use the addresses OpenPLC actually
    shows you on that page, not `%IW0`/`%QX0.0`/`%QX0.1`.
+
+   **Why the IP literal, not the hostname:** OpenPLC v3's Slave Device
+   polling uses `libmodbus`, which requires a literal IP and does not
+   resolve Docker DNS names — entering `process-simulator` here fails
+   immediately with a `libmodbus` "Invalid argument" connection error,
+   endlessly retrying. `process-simulator` is pinned to `172.30.0.10`
+   in `docker-compose.yml`/`.env` (`PROCESS_SIMULATOR_IP`) specifically
+   so this address stays valid across rebuilds — see `ARCHITECTURE.md`
+   §5.11.
 
 Until step 5 is done, the PLC's logic runs against whatever `%IW0`
 happens to hold locally (0) — it will not reflect the simulated tank.

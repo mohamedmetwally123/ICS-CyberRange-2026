@@ -83,7 +83,7 @@ address), see Design Decision #11.
 | `plc` | `ics/plc` | ics_net | 502/tcp (Modbus server), 8080/tcp (web UI) | process-simulator:502 (as Modbus client, once configured) |
 | `hmi` | `ics/hmi/fuxa` | ics_net | 1881/tcp (HTTP) | plc:502 (as Modbus client) |
 | `scadabr` *(alt HMI, not started by default)* | `ics/hmi/scadabr` | ics_net | 8080/tcp (HTTP) | plc:502 (as Modbus client) |
-| `process-simulator` | `ics/process-simulator` | ics_net | 502/tcp (Modbus server) | — |
+| `process-simulator` | `ics/process-simulator` | ics_net (pinned to `172.30.0.10`, see §5.11) | 502/tcp (Modbus server) | — |
 | `attacker` | `ics/attacker` | ics_net | — (idle) | anything on ics_net |
 | `zeek` | `monitoring/zeek` | *(shares `plc`'s netns — see §5.4)* | — | writes to shared volume only |
 | `rsyslog` | `monitoring/rsyslog` | ics_net, mon_net | 514/udp, 514/tcp | wazuh-manager:514/udp |
@@ -234,6 +234,10 @@ later.
 register map, or update `ics/plc/programs/tank_control.st` to match a
 different one.
 
+This is the one service with a pinned static IP (`172.30.0.10`) rather
+than Docker DNS — required because OpenPLC v3's Slave Device polling
+uses `libmodbus`, which needs a literal IP. See §5.11.
+
 ### 3.10 Attacker — Kali (`ics/attacker`)
 
 Idle Kali Linux container on `ics_net` with `nmap`, `tcpdump`, and
@@ -241,6 +245,13 @@ Idle Kali Linux container on `ics_net` with `nmap`, `tcpdump`, and
 — this is infrastructure for phase 2, not an attack. Nothing depends
 on it; nothing it depends on except plain network reachability to the
 rest of `ics_net`.
+
+The base image's default apt source (`http.kali.org`) is a geo-based
+redirector to a rotating pool of community mirrors; when it lands on a
+down mirror the build fails with "Unable to locate package" for
+everything, with no automatic retry. `ics/attacker/Dockerfile` lists
+several known-good mirrors directly (deb822's `URIs:` field tries each
+in order) so a single bad mirror doesn't break the build.
 
 ### 3.11 Zeek (`monitoring/zeek`)
 
@@ -480,12 +491,23 @@ the `ossec.conf` bug was fixed. It now has a genuinely inert
 placeholder `<rule>` so the file is valid while still carrying no real
 detection content (see that file's own header).
 
-### 5.11 No static container IPs are pinned
+### 5.11 No static container IPs are pinned — except `process-simulator`
 
-Every container is reachable by Docker DNS name; none has a fixed IP
-within its subnet. This keeps the range robust to service
-additions/removals (no IP bookkeeping to update), but if your team
-wants to write Zeek/Wazuh detection rules or firewall policy that
+Every container is reachable by Docker DNS name and has no fixed IP
+within its subnet, with one deliberate exception: `process-simulator`
+is pinned to `172.30.0.10` (`PROCESS_SIMULATOR_IP` in `.env`). OpenPLC
+v3's Slave Device polling uses `libmodbus`, which requires a literal
+IP address and does not resolve Docker DNS names — entering
+`process-simulator` as the device's IP in OpenPLC's web UI fails
+immediately with a `libmodbus` "Invalid argument" connection error.
+Every other Modbus client in the range (`hmi`, `engineer-workstation`)
+uses `pymodbus`, which resolves Docker DNS fine, so this pin is scoped
+to just the one service with a hard IP-literal requirement rather than
+pinning the whole range.
+
+For everything else, leaving IPs unpinned keeps the range robust to
+service additions/removals (no IP bookkeeping to update), but if your
+team wants to write Zeek/Wazuh detection rules or firewall policy that
 match on a specific IP (e.g. "alert if anything but 172.30.0.20
 writes to the PLC's coils"), you'll want to add explicit
 `networks.<net>.ipv4_address` entries per service — straightforward to
