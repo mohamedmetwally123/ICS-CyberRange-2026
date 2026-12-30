@@ -1,6 +1,5 @@
-# Persistent range data (bind-mounted at runtime; not source)
-data/**
-!data/**/.gitkeep
+# Range data from earlier runs (Zeek logs, Elasticsearch/Wazuh data, health
+# checks) is committed so it can be restored from GitHub.
 
 # OS
 .DS_Store
