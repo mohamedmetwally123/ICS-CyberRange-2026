@@ -161,21 +161,51 @@ set `ADMIN_UI_PORT` to) — it links out to every console. Individually:
 
 The PLC's control program and its link to the process simulator are
 **not** automated (OpenPLC has no compose/env-driven way to do this —
-see ARCHITECTURE.md §5.5-5.6). Follow **`ics/plc/README.md`** now —
-it's a five-step, ten-minute one-time setup through the PLC's web UI.
-Until you do this, the HMI will show a PLC with no live data.
+see ARCHITECTURE.md §5.5-5.6). This is a five-step, ten-minute
+one-time setup through the PLC's web UI at `http://localhost:8081`
+(full details/rationale in **`ics/plc/README.md`**). Until you do
+this, the HMI will show a PLC with no live data.
+
+1. Log in with `openplc` / `openplc` and change the password
+   immediately under **Settings**.
+2. **Programs → Add new program** — upload
+   `ics/plc/programs/tank_control.st` and compile it.
+3. **Hardware** — select **"Generic Linux"**.
+4. **Settings → Enable Modbus Server**.
+5. **Slave Devices → Add new device** — Device Type
+   **"Generic Modbus TCP Device"**, IP **`172.30.0.10`** (the pinned
+   `process-simulator` IP — the hostname will *not* resolve here),
+   port `502`. Leave Discrete Inputs / Input Registers / Holding
+   Registers-Write at size `0`. Set Coils: start `0`, size `2`
+   (`%QX100.0`/`%QX100.1` — PumpIn/PumpOut); Holding Registers - Read:
+   start `0`, size `1` (`%IW100` — TankLevel).
 
 ### 5. Poke around
 
 ```bash
-# Jump into the engineer workstation and read a Modbus register:
+# Easiest way to watch the tank level: process-simulator logs it every
+# tick (e.g. "tank_level=50.0% inflow=False outflow=False"):
+docker compose logs -f process-simulator
+
+# Jump into the engineer workstation:
 docker compose exec engineer-workstation bash
+
+# Or read the tank level (holding register 0) and pump coils (0/1)
+# directly over Modbus TCP on demand — process-simulator has no
+# host-published port, so this only works from a container on ics_net
+# (engineer-workstation or attacker), using its pinned IP:
+docker compose exec engineer-workstation python3 -c "
+from pymodbus.client import ModbusTcpClient
+client = ModbusTcpClient('172.30.0.10', port=502)
+client.connect()
+level = client.read_holding_registers(0, count=1, slave=1).registers[0]
+inflow, outflow = client.read_coils(0, count=2, slave=1).bits[:2]
+print(f'Tank level: {level/10:.1f}%  inflow={inflow}  outflow={outflow}')
+client.close()
+"
 
 # Jump into the attacker box (idle, no scripts included yet):
 docker compose exec attacker bash
-
-# Watch process-simulator's tank level in the logs:
-docker compose logs -f process-simulator
 ```
 
 ---

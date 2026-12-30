@@ -290,6 +290,10 @@ services:
       - MODBUS_PORT=502
       - TICK_SECONDS=1
       - FLOW_RATE_PER_TICK=10
+      # Starts below tank_control.st's 30% low threshold so the PLC's
+      # hysteresis latches PumpIn on immediately instead of sitting
+      # idle in the 30-70% dead band (the default 50% start does).
+      - INITIAL_LEVEL=200
     networks:
       ics_net:
         # Pinned (not left to Docker's dynamic IPAM like every other

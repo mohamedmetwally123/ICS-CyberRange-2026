@@ -37,3 +37,11 @@ docker-compose.yml / `.env`) control how fast the tank fills/drains —
 useful for making an attack's impact (e.g. forcing both pumps off, or
 forcing a pump on to overflow the tank) visible on a reasonable
 timescale during a demo.
+
+`INITIAL_LEVEL` (default `500` = 50.0%) sets the tank's starting
+value. `tank_control.st`'s hysteresis only acts below 30% or above
+70% — starting at the default 50% sits inside that dead band, so
+nothing happens until something (a manual Modbus write, an attack)
+pushes it out. `docker-compose.yml` sets this to `200` (20%) instead,
+so the PLC latches `PumpIn` on immediately at boot and the tank
+oscillates between 30%-70% on its own, no manual intervention needed.

@@ -24,6 +24,7 @@ log = logging.getLogger("process-simulator")
 MODBUS_PORT = int(os.environ.get("MODBUS_PORT", "502"))
 TICK_SECONDS = float(os.environ.get("TICK_SECONDS", "1"))
 FLOW_RATE_PER_TICK = int(os.environ.get("FLOW_RATE_PER_TICK", "10"))
+INITIAL_LEVEL = int(os.environ.get("INITIAL_LEVEL", "500"))
 
 LEVEL_MIN = 0
 LEVEL_MAX = 1000  # 0-1000 represents 0.0%-100.0% tank level
@@ -37,7 +38,7 @@ FX_HOLDING_REGISTERS = 3
 store = ModbusSlaveContext(
     di=ModbusSequentialDataBlock(0, [0] * 16),
     co=ModbusSequentialDataBlock(0, [0] * 16),
-    hr=ModbusSequentialDataBlock(0, [500] * 16),  # starts at 50.0%
+    hr=ModbusSequentialDataBlock(0, [INITIAL_LEVEL] * 16),
     ir=ModbusSequentialDataBlock(0, [0] * 16),
 )
 context = ModbusServerContext(slaves=store, single=True)
